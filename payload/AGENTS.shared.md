@@ -1,6 +1,7 @@
 ## 共享 AI 开发体系
 
 - 开始开发决策前先读取当前项目的目标、约束与权威事实；项目 `AGENTS.md` 承载项目规则和授权。
+- **通用术语索引**（仅作请求时触发，完整定义与边界见[默认术语库](.agents/wiki/knowledge/glossary.md)）：`沉淀`（落盘文档与索引）、`落地`（沉淀 + 实施验效闭环）、`推广`（保留原处，提炼复用至目标处）、`炼化`（外部标杆研究去粕，与沉淀/落地解耦）、`树形展开`（用内容树展示结构）；文档分`权威现态型`与`时点堆叠型`，流程分轻 `*.sop.md` 与重 `Skill`。
 - 普通开发从 `.agents/skills/development-lifecycle/SKILL.md` 进入，由它选择流程与当前阶段，命名流程入口见 `.agents/workflows/README.md`（含大型交付）；明确只要调查、设计、验证或 Review 时只完成该范围。
 - 每条实际发给用户的普通文字消息发送前核恰好一个真实阶段标记，同阶段进度和最终答复不省略。项目已定义格式优先；开发开启 tracing 时沿原插件，未开启或无专属格式时用内联代码 `[step: understanding/designing/working/reviewing/verifying/fixing/retrospective/finishing]` 中一个值兜底。简单回答可用 understanding，不启动多步流程。工具调用、对外产物及严格机器协议不插入，静默协议保持静默；不为标记额外通信，标记不替代验收或结束门。
 - 用户要求打开、启动或查看擎天 / AI 开发体系大盘时，读取 `.agents/wiki/skills/tools/qingtian-dashboard/SKILL.md` 并执行到当前项目可用的入口；单纯讨论设计不启动。
