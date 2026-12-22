@@ -78,8 +78,9 @@ try {
   assert.doesNotMatch(await page.locator('#reader-title').innerText(),/SKILL\.md|payload\//);
   await page.keyboard.press('Escape');await page.locator('#reader').waitFor({state:'hidden'});
   await page.locator('[data-resource-type="knowledge"]').click();
-  await page.waitForFunction(()=>document.querySelectorAll('.artifact-row').length===1);
-  await page.locator('.artifact-row').click();
+  const knowledgeRows = page.locator('.artifact-row');
+  await knowledgeRows.filter({hasText:'通用术语库'}).waitFor();
+  await knowledgeRows.filter({hasText:'项目知识'}).click();
   await page.waitForFunction(()=>document.querySelector('#reader-title').textContent==='项目知识');
   assert.match(await page.locator('#reader-body').innerText(),/安装包知识专属词/);
   assert.deepEqual(errors,[]);
