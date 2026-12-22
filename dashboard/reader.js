@@ -9,8 +9,10 @@ if (fragment.has("token")) {
 }
 const file = query.get("path");
 const scrollKey = `qingtian-read:${file}`;
+const fontKey = "qingtian-reader-font-size";
 let sequence = 0;
 let scrollSpyCleanup = null;
+let headingEls = [];
 
 const CALLOUT_META = {
   NOTE: { type: "note", label: "说明", icon: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-8h.01"/>' },
@@ -19,6 +21,46 @@ const CALLOUT_META = {
   WARNING: { type: "warning", label: "注意", icon: '<path d="M12 4 3 20h18L12 4Zm0 6v4m0 3h.01"/>' },
   CAUTION: { type: "caution", label: "警告", icon: '<polygon points="7.86 2 16.14 2 22 7.86 22 16.14 16.14 22 7.86 22 2 16.14 2 7.86 7.86 2"/><path d="M12 8v4m0 4h.01"/>' },
 };
+
+const DOC_KIND_RULES = [
+  [/\.plan\.md$/i, "推进计划"],
+  [/\.design\.md$/i, "设计方案"],
+  [/\.discussion\.md$/i, "讨论稿"],
+  [/\.proposal\.md$/i, "提案"],
+  [/\.sop\.md$/i, "SOP 规范"],
+  [/\.report\.md$/i, "报告"],
+  [/\.research\.md$/i, "研究"],
+  [/\.log\.md$/i, "日志"],
+  [/\.recurring\.md$/i, "周期合同"],
+  [/SKILL\.md$/i, "Skill"],
+  [/README\.md$/i, "入口说明"],
+  [/AGENTS\.md$/i, "运行规范"],
+  [/\/wiki\//i, "稳定知识"],
+];
+
+const STATUS_RULES = [
+  { tone: "ok", re: /^(已上线|已验证|已完成|已通过|已同步|已推送|已生效|通过|完成|生效|PASS|DONE|OK|active|available|已接入)$/i },
+  { tone: "run", re: /^(进行中|开发中|正在做|试用中|推进中|运行中|可用|doing|in[_\s-]?progress|wip)$/i },
+  { tone: "wait", re: /^(待核对|待定|待确认|待测|待验证|草稿|讨论中|待接入|未知|未验证|pending|draft|discussion|todo|unknown)$/i },
+  { tone: "bad", re: /^(暂停|阻塞|失败|已撤回|已弃用|已停止|拒绝|异常|FAIL|ERROR|blocked|paused|deprecated)$/i },
+];
+
+function applyFontSize(size) {
+  const clamped = Math.max(13, Math.min(20, Number(size) || 15.5));
+  document.body.style.setProperty("--reader-font-size", `${clamped}px`);
+  try { localStorage.setItem(fontKey, String(clamped)); } catch {}
+  return clamped;
+}
+
+function stepFontSize(delta) {
+  const current = parseFloat(getComputedStyle(document.body).getPropertyValue("--reader-font-size")) || 15.5;
+  applyFontSize(current + delta);
+}
+
+try {
+  const savedFont = localStorage.getItem(fontKey);
+  if (savedFont) applyFontSize(savedFont);
+} catch {}
 
 async function copy(button, text, original) {
   const icon = button.classList.contains("reader-icon");
@@ -31,6 +73,14 @@ async function copy(button, text, original) {
     else button.textContent = "复制失败";
   }
   setTimeout(() => { if (icon) button.title = original; else button.textContent = original; }, 1500);
+}
+
+function detectDocKind(filePath) {
+  if (!filePath) return "文档";
+  for (const [re, label] of DOC_KIND_RULES) {
+    if (re.test(filePath)) return label;
+  }
+  return /\.(md|markdown)$/i.test(filePath) ? "Markdown" : "源码";
 }
 
 function decorateCode() {
@@ -90,11 +140,31 @@ function enhanceCallouts() {
 
 function enhanceTables() {
   for (const table of $("#document-body").querySelectorAll("table")) {
-    if (table.parentElement?.classList.contains("md-table-wrap")) continue;
-    const wrap = document.createElement("div");
-    wrap.className = "md-table-wrap";
-    table.before(wrap);
-    wrap.append(table);
+    if (!table.parentElement?.classList.contains("md-table-wrap")) {
+      const wrap = document.createElement("div");
+      wrap.className = "md-table-wrap";
+      table.before(wrap);
+      wrap.append(table);
+      const syncScroll = () => {
+        wrap.toggleAttribute("data-scroll-right", wrap.scrollWidth - wrap.clientWidth - wrap.scrollLeft > 2);
+      };
+      wrap.addEventListener("scroll", syncScroll, { passive: true });
+      requestAnimationFrame(syncScroll);
+    }
+
+    // Semantic status pills for concise standalone table cells
+    for (const td of table.querySelectorAll("tbody td")) {
+      if (td.children.length > 0) continue;
+      const text = (td.textContent || "").trim();
+      if (!text || text.length > 14) continue;
+      const matched = STATUS_RULES.find(r => r.re.test(text));
+      if (!matched) continue;
+      const pill = document.createElement("span");
+      pill.className = "md-status-pill";
+      pill.dataset.tone = matched.tone;
+      pill.textContent = text;
+      td.replaceChildren(pill);
+    }
   }
 }
 
@@ -104,13 +174,31 @@ function enhanceTaskLists() {
   }
 }
 
-function enhanceExternalLinks() {
+function enhanceLinks() {
   for (const a of $("#document-body").querySelectorAll("a[href]")) {
+    if (a.classList.contains("heading-anchor")) continue;
     const href = a.getAttribute("href") || "";
     if (/^https?:\/\//i.test(href)) {
       a.target = "_blank";
       a.rel = "noopener noreferrer";
+      a.classList.add("link-ext");
+    } else if (href.startsWith("/read?path=")) {
+      a.classList.add("link-doc");
+    } else if (href.startsWith("#")) {
+      a.classList.add("link-anchor");
     }
+  }
+}
+
+function enhanceImages() {
+  const box = $("#lightbox");
+  const imgEl = $("#lightbox-img");
+  for (const img of $("#document-body").querySelectorAll("img")) {
+    img.addEventListener("click", () => {
+      imgEl.src = img.currentSrc || img.src;
+      imgEl.alt = img.alt || "";
+      box.hidden = false;
+    });
   }
 }
 
@@ -132,7 +220,7 @@ function enhanceHeadingAnchors() {
   }
 }
 
-function renderMeta() {
+function renderMeta(headings) {
   const metaEl = $("#document-meta");
   if (!file) { metaEl.hidden = true; return; }
   const text = $("#document-body").textContent || "";
@@ -141,32 +229,75 @@ function renderMeta() {
   const total = cjk + words;
   const mins = Math.max(1, Math.round(total / 350));
   const name = file.split("/").pop() || file;
+  const dateMatch = name.match(/(\d{4}-\d{2}-\d{2})/);
+  const tableCount = $("#document-body").querySelectorAll("table").length;
+  const codeCount = $("#document-body").querySelectorAll("pre").length;
+
   metaEl.replaceChildren();
+  const row = document.createElement("div");
+  row.className = "doc-meta-row";
+
+  const kind = document.createElement("span");
+  kind.className = "doc-kind-badge";
+  kind.textContent = detectDocKind(file);
+  row.append(kind);
+
   const f = document.createElement("span");
   f.className = "doc-meta-file";
   f.textContent = name;
   f.title = file;
-  metaEl.append(f);
-  if (total > 0) {
-    const dot1 = document.createElement("span");
-    dot1.className = "doc-meta-dot";
-    dot1.textContent = "·";
-    const stat = document.createElement("span");
-    stat.textContent = `${total.toLocaleString("zh-CN")} 字 · 约 ${mins} 分钟阅读`;
-    metaEl.append(dot1, stat);
+  row.append(f);
+
+  if (dateMatch) {
+    const d = document.createElement("span");
+    d.className = "doc-meta-date";
+    d.textContent = dateMatch[1];
+    row.append(d);
   }
+
+  const stats = [];
+  if (total > 0) stats.push(`${total.toLocaleString("zh-CN")} 字`, `约 ${mins} 分钟`);
+  if (tableCount > 0) stats.push(`${tableCount} 张表`);
+  if (codeCount > 0) stats.push(`${codeCount} 段代码`);
+  if (stats.length) {
+    const dot = document.createElement("span");
+    dot.className = "doc-meta-dot";
+    dot.textContent = "·";
+    const s = document.createElement("span");
+    s.textContent = stats.join(" · ");
+    row.append(dot, s);
+  }
+  metaEl.append(row);
+
+  // Quick-jump section chips for H2 headings (clean scan path)
+  const h2s = headings.filter(h => h.tagName === "H2").slice(0, 10);
+  if (h2s.length >= 2) {
+    const chips = document.createElement("div");
+    chips.className = "doc-quick-chips";
+    for (const h of h2s) {
+      const c = document.createElement("a");
+      c.className = "doc-chip";
+      c.href = `#${encodeURIComponent(h.id)}`;
+      c.textContent = h.textContent.replace(/^#\s*/, "").trim();
+      chips.append(c);
+    }
+    metaEl.append(chips);
+  }
+
   metaEl.hidden = false;
 }
 
 function buildOutline() {
   if (scrollSpyCleanup) { scrollSpyCleanup(); scrollSpyCleanup = null; }
   const headings = [...$("#document-body").querySelectorAll("h1[id],h2[id],h3[id]")];
+  headingEls = headings;
   $("#outline-links").replaceChildren();
   $("#rail-links").replaceChildren();
   $("#document-outline").hidden = true;
   const hasOutline = headings.length >= 2;
   $("#outline-toggle").disabled = !hasOutline;
   $("#reader-rail").hidden = !hasOutline;
+  renderMeta(headings);
   if (!hasOutline) return;
 
   const railLinks = [];
@@ -192,14 +323,15 @@ function buildOutline() {
 
   const updateActive = () => {
     const threshold = 96;
-    let active = railLinks[0];
-    for (const item of railLinks) {
-      if (item.el.getBoundingClientRect().top <= threshold) active = item;
+    let activeIdx = 0;
+    for (let i = 0; i < railLinks.length; i++) {
+      if (railLinks[i].el.getBoundingClientRect().top <= threshold) activeIdx = i;
       else break;
     }
-    for (const item of railLinks) {
-      item.link.dataset.active = item === active ? "true" : "false";
-    }
+    railLinks.forEach((item, i) => {
+      item.link.dataset.active = i === activeIdx ? "true" : "false";
+      item.link.dataset.read = i < activeIdx ? "true" : "false";
+    });
   };
   window.addEventListener("scroll", updateActive, { passive: true });
   updateActive();
@@ -213,6 +345,17 @@ function updateProgress() {
   const max = doc.scrollHeight - doc.clientHeight;
   const pct = max > 40 ? Math.min(100, Math.max(0, (scrollY / max) * 100)) : 0;
   bar.style.width = `${pct.toFixed(1)}%`;
+}
+
+function jumpHeading(dir) {
+  if (!headingEls.length) return;
+  let cur = 0;
+  for (let i = 0; i < headingEls.length; i++) {
+    if (headingEls[i].getBoundingClientRect().top <= 104) cur = i;
+    else break;
+  }
+  const next = Math.max(0, Math.min(headingEls.length - 1, cur + dir));
+  headingEls[next].scrollIntoView({ behavior: "smooth" });
 }
 
 async function load({refresh = false} = {}) {
@@ -233,9 +376,9 @@ async function load({refresh = false} = {}) {
     decorateCode();
     enhanceTables();
     enhanceTaskLists();
-    enhanceExternalLinks();
+    enhanceLinks();
+    enhanceImages();
     enhanceHeadingAnchors();
-    renderMeta();
     buildOutline();
     $("#document-status").hidden = true;
     document.title = `${file.split("/").pop()} · 文档阅读`;
@@ -254,6 +397,12 @@ async function load({refresh = false} = {}) {
 }
 
 $("#reload").addEventListener("click", () => load({refresh: true}));
+$("#font-dec").addEventListener("click", () => stepFontSize(-1));
+$("#font-inc").addEventListener("click", () => stepFontSize(1));
+$("#rail-font-dec").addEventListener("click", () => stepFontSize(-1));
+$("#rail-font-inc").addEventListener("click", () => stepFontSize(1));
+$("#rail-top").addEventListener("click", () => window.scrollTo({ top: 0, behavior: "smooth" }));
+$("#lightbox").addEventListener("click", () => { $("#lightbox").hidden = true; });
 $("#copy-link").addEventListener("click", event => {
   const url = new URL(location.href);
   if (token) {
@@ -288,14 +437,32 @@ function syncThemeAction() {
   const light = document.documentElement.dataset.theme === "light";
   $("#theme-toggle").dataset.themeOption = light ? "dark" : "light";
   $("#theme-toggle").setAttribute("aria-label", light ? "切换为深色主题" : "切换为浅色主题");
-  $("#theme-toggle").title = light ? "切换为深色主题" : "切换为浅色主题";
+  $("#theme-toggle").title = light ? "切换为深色主题 (T)" : "切换为浅色主题 (T)";
 }
 document.addEventListener("click", event => {
   if (!event.target.closest("#document-tools") || event.target.closest("#outline-links a")) closeTools();
   syncThemeAction();
 });
 document.addEventListener("keydown", event => {
-  if (event.key === "Escape") { closeTools(); $("#tools-toggle").focus(); }
+  const inInput = /INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName || "");
+  if (event.key === "Escape") {
+    if (!$("#lightbox").hidden) { $("#lightbox").hidden = true; return; }
+    closeTools();
+    $("#tools-toggle").focus();
+    return;
+  }
+  if (inInput || event.metaKey || event.ctrlKey || event.altKey) return;
+  if (event.key === "t" || event.key === "T") { $("#theme-toggle").click(); syncThemeAction(); }
+  else if (event.key === "o" || event.key === "O") {
+    if (!$("#outline-toggle").disabled) {
+      $("#tools-menu").hidden = false;
+      $("#tools-toggle").setAttribute("aria-expanded", "true");
+      $("#document-outline").hidden = !$("#document-outline").hidden;
+    }
+  } else if (event.key === "[") jumpHeading(-1);
+  else if (event.key === "]") jumpHeading(1);
+  else if (event.key === "+" || event.key === "=") stepFontSize(1);
+  else if (event.key === "-") stepFontSize(-1);
 });
 syncThemeAction();
 if (file) {
