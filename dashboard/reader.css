@@ -563,9 +563,8 @@
   color: var(--muted);
 }
 .code-lang {
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  font-weight: 620;
+  letter-spacing: 0.01em;
+  font-weight: 560;
 }
 .code-actions { display: flex; align-items: center; gap: 4px; }
 .code-btn {

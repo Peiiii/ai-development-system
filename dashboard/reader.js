@@ -83,6 +83,24 @@ function detectDocKind(filePath) {
   return /\.(md|markdown)$/i.test(filePath) ? "Markdown" : "源码";
 }
 
+const LANG_LABELS = {
+  js: "JavaScript", javascript: "JavaScript", mjs: "JavaScript", cjs: "JavaScript",
+  ts: "TypeScript", typescript: "TypeScript", tsx: "TSX", jsx: "JSX",
+  py: "Python", python: "Python",
+  sh: "Shell", bash: "Bash", zsh: "Zsh", shell: "Shell",
+  json: "JSON", jsonc: "JSONC", yaml: "YAML", yml: "YAML", toml: "TOML",
+  md: "Markdown", markdown: "Markdown",
+  html: "HTML", xml: "XML", css: "CSS", scss: "SCSS",
+  sql: "SQL", go: "Go", rust: "Rust", rs: "Rust",
+  diff: "Diff", text: "text", plaintext: "text", txt: "text",
+  mermaid: "Mermaid",
+};
+
+function formatLangLabel(raw) {
+  const key = (raw || "text").toLowerCase();
+  return LANG_LABELS[key] || key;
+}
+
 function decorateCode() {
   for (const code of $("#document-body").querySelectorAll("pre > code")) {
     const pre = code.parentElement;
@@ -91,7 +109,8 @@ function decorateCode() {
     bar.className = "code-bar";
     const lang = document.createElement("span");
     lang.className = "code-lang";
-    lang.textContent = [...code.classList].find(name => name.startsWith("language-"))?.slice(9) || "text";
+    const rawLang = [...code.classList].find(name => name.startsWith("language-"))?.slice(9) || "text";
+    lang.textContent = formatLangLabel(rawLang);
 
     const actions = document.createElement("div");
     actions.className = "code-actions";
