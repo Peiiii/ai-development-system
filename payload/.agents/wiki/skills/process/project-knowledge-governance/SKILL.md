@@ -27,7 +27,7 @@ description: 维护项目知识与事实；在沉淀、整理、归档、事实�
 - **`cg:root-contract`（根节点边界）**：仓库根目录仅保留 `README.md` 与 `AGENTS.md` 两个唯一入口；`README.md` 必含定位边界、双树声明、一页文档职责卡与校验入口；`AGENTS.md` 遵循现态覆写（先删/并再新增）、只指动态指针（禁硬编码历史版本号）、严控体积与日期戳数量。
 - **`cg:role-suffix`（文档角色后缀）**：所有 `docs/` 过程稿与多资产业务目录统一强制 `<name>.<role>.md` 角色后缀，脱离路径也可辨认权威级别；仅豁免固定根/导航入口（`README.md` / `AGENTS.md` / `TODO.md` / `ROADMAP.md`）及 `wiki/` 纯概念/档案型正文（强操作/规范类 Wiki 文档仍按需带 `.guide.md` / `.sop.md` / `.spec.md`）。
 - **`cg:connectivity-portability`（连通性与设备无关）**：`AGENTS.md` 及二级索引零断链，全部现役权威节点须从 `AGENTS.md` 在 `≤ 2` 跳内可达；共享入口与规范严禁硬编码本机绝对路径（`/Users/...`、`/home/...`、`C:\Users\...`）；人工 Review 暴露的无主边界必须同回合明确归属唯一 Owner。
-- **`cg:layered-content`（五层内容语义分层 · 4+1 模型）**：与双树正交组合，采用平铺目录 + 角色后缀（不建深层物理嵌套），按稳定度与准入红线划分 **① 稳定知识层**（`wiki/`·原则·术语，低频原位修订）、**② 动态方法层**（`skills/`·`sops/`·`evaluators/`·`gates/`·`scripts/`，无日期原位迭代、按复用半径选载体）、**③ 可复用资产层**（模板·配方·套路·精选池，**必经 Review/门禁准入**、可淘汰换水）、**④ 原始资料层**（`sources/`·原始采集库，**可自动增量追加保留原貌**、禁免审当规则），以及 **⑤ 过程演化层**（`docs/{thoughts,discussions,research,designs,plans,logs}/`，推动 4→3→2→1 升级的加工车间）。
+- **`cg:layered-content`（五层内容语义分层 · 4+1 同构模型）**：与双树正交组合，新项目默认按 5 层做概念与物理 1:1 同构抽屉（每抽屉内最多 1 层子目录，不造语义矛盾的 `context/`）：**① `wiki/` 稳定知识层**（原则·术语·ADR，低频原位修订）、**② `methods/` 动态方法层**（`sops/` 组合型动作 `action:<slug>` 配中文名与别名、`evaluators/`、`gates/`，无日期原位迭代；Skill 按需双层放置——高频常驻放 `.agents/skills/`，低频纯场景化放 `methods/skills/` 零常驻 Token 税）、**③ `assets/` 可复用资产层**（模板·配方·策略指针 `active.json`·库存，**必经 Review/门禁准入**、可换水淘汰）、**④ `sources/` 原始资料层**（**可自动增量追加保留原貌**、禁免审当规则）、**⑤ `docs/` 过程演化层**（`thoughts/discussions/research/designs/plans/logs`，推动 4→3→2→1 升级的加工车间）。既有老仓保持平滑兼容。
 
 资料分类只规定落点，不获得正文维护权。设计即使长期有效，正文与修订仍归 Design；计划、工作状态、日志及 Skill 各归原 owner。阅读、引用、定稿或交付均不自动改变归属，也不把 Docs 搬入 Wiki。
 
